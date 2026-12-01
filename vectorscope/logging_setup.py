@@ -2,7 +2,19 @@
 
 import json
 import logging
+import logging.handlers
 import time
+
+# Each log file is capped and rotated (name.log -> name.log.1 -> name.log.2), so a long-running
+# process such as the clock service cannot grow one without bound. The perf log alone writes a
+# line per second, about 17 MB a day; unrotated it reached 2.3 GB in five months.
+LOG_MAX_BYTES = 20 * 1024 * 1024
+LOG_BACKUP_COUNT = 2
+
+
+def _file_handler(filename):
+    return logging.handlers.RotatingFileHandler(
+        filename, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUP_COUNT, encoding="utf-8")
 
 
 class _JSONLFormatter(logging.Formatter):
@@ -47,7 +59,7 @@ def setup_logging(log_categories=None):
     perf = logging.getLogger('vectorscope.perf')
     perf.setLevel(logging.INFO)
     if not perf.handlers:
-        h = logging.FileHandler("vectorscope_perf.log", encoding="utf-8")
+        h = _file_handler("vectorscope_perf.log")
         h.setFormatter(_JSONLFormatter())
         perf.addHandler(h)
         perf.propagate = False
@@ -56,7 +68,7 @@ def setup_logging(log_categories=None):
     game = logging.getLogger('vectorscope.game')
     game.setLevel(logging.DEBUG)
     if not game.handlers:
-        h = logging.FileHandler("vectorscope_asteroids.log", encoding="utf-8")
+        h = _file_handler("vectorscope_asteroids.log")
         h.setFormatter(_EventFormatter())
         if log_categories is not None:
             h.addFilter(_CategoryFilter(log_categories))
@@ -67,7 +79,7 @@ def setup_logging(log_categories=None):
     web = logging.getLogger('vectorscope.web')
     web.setLevel(logging.INFO)
     if not web.handlers:
-        h = logging.FileHandler("vectorscope_web.log", encoding="utf-8")
+        h = _file_handler("vectorscope_web.log")
         h.setFormatter(_EventFormatter())
         web.addHandler(h)
         web.propagate = False
